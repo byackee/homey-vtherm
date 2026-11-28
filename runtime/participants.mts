@@ -473,8 +473,11 @@ export class VThermParticipant implements Tickable {
 
     // APRÈS la détection, qui est ce qui fait sortir une tête du groupe ou l'y ramène.
     this.emitterMismatch = this.emitter.mismatchedHeadIds.length > 0;
-    // Pas de date, pas de verdict : un relais n'a aucune mesure à remonter.
-    const silentSince = (atMs: number | null): boolean => this.emitter.available
+    // Un relais (`switch`) n'a aucune mesure périodique à remonter : même pourvu de capabilities
+    // en lecture seule (entrée, RSSI, puissance à 0 W au repos), son silence de 48 h est normal
+    // sans demande de chaleur. Un relais hors ligne est couvert par `available` / `switchUnconfirmed`.
+    const silentSince = (atMs: number | null): boolean => this.emitter.mode !== 'switch'
+      && this.emitter.available
       && atMs !== null
       && nowMs - atMs > FRESHNESS.emitterSilentMs;
     this.emitterSilent = silentSince(this.emitter.reportedAtMs);

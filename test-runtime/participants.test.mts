@@ -353,6 +353,22 @@ test('émetteur sans aucune mesure datée : pas de verdict, pas de bandeau', asy
   assert.equal(host.lastWarning, null);
 });
 
+test('un relais silencieux plus de deux jours garde le chauffage et la chaudière actifs (cas Leon88)', async () => {
+  // Un Shelly ou autre relais peut exposer des capabilities en lecture seule figées au repos :
+  // même avec un `reportedAtMs` ancien, le mode `switch` ne doit ni lever le bandeau ni couper la chaudière.
+  const { host, emitter, room, participant } = world('switch');
+  const nowMs = 3 * DAY_MS;
+  emitter.reportedAtMs = 0;
+  emitter.newestReportedAtMs = 0;
+  room.setReading(12, nowMs);
+
+  await participant.tick(nowMs);
+
+  assert.equal(host.lastWarning, null);
+  assert.equal(emitter.lastSwitch, true);
+  assert.equal(participant.demand.kind, 'active');
+});
+
 test('le bandeau de l\'émetteur muet disparaît dès qu\'il remonte une mesure', async () => {
   const { host, emitter, room, participant } = world('setpoint');
   emitter.reportedAtMs = 0;

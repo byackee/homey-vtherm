@@ -316,6 +316,11 @@ export class HomeyEmitterAdapter implements EmitterAdapter {
   }
 
   get reportedAtMs(): number | null {
+    // Un relais (`switch`) n'a aucune mesure périodique attendue au repos : même s'il expose
+    // des capabilities en lecture seule (entrée binaire, RSSI, puissance à 0 W), leur horodatage
+    // reste figé tant que la pièce ne demande pas de chaleur, et `onoff` est inscriptible donc
+    // exclu de `deviceReportedAtMs`. Sa joignabilité passe par `available` et `switchUnconfirmed`.
+    if (this.mode === 'switch') return null;
     return this.summary?.reportedAtMs ?? null;
   }
 
@@ -541,7 +546,13 @@ export class HomeyEmitterAdapter implements EmitterAdapter {
       return;
     }
 
-    const wrote = await this.writeBinding(binding, on, { nowMs, maxIntervalMs: 1 }, 'switch');
+    let wrote: boolean;
+    try {
+      wrote = await this.writeBinding(binding, on, { nowMs, maxIntervalMs: 1 }, 'switch');
+    } catch (err) {
+      this.switchWriteFailed = true;
+      throw err;
+    }
     // L'écriture est FORCÉE (`maxIntervalMs: 1`), donc `false` signifie toujours « pas parti » —
     // jamais « dédupliqué ». Le doute est donc sans ambiguïté, contrairement au cas de la vanne.
     this.switchWriteFailed = !wrote;
