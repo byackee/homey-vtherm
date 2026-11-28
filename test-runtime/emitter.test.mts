@@ -131,6 +131,54 @@ test('l\'`onoff` d\'un relais reste son état de chauffe', async () => {
   assert.equal(emitter.caps.heatingState, true);
 });
 
+test('un relais avec capabilities en lecture seule ignore `reportedAtMs`', async () => {
+  // Cas Shelly 1 Mini Gen4 : entrée ou diagnostic daté au repos, puis deux jours sans demande.
+  const hub = new FakeHub();
+  hub.summary = summaryOf({
+    deviceClass: 'socket',
+    capabilities: ['onoff', 'input_1'],
+    setable: ['onoff'],
+    reportedAtMs: 1_000,
+  });
+
+  const switchEmitter = adapter(hub);
+  await switchEmitter.detect(0);
+  assert.equal(switchEmitter.mode, 'switch');
+  assert.equal(switchEmitter.reportedAtMs, null);
+  assert.equal(switchEmitter.newestReportedAtMs, null);
+
+  hub.summary = summaryOf({
+    capabilities: ['target_temperature', 'measure_temperature'],
+    setable: ['target_temperature'],
+    reportedAtMs: 1_000,
+  });
+  const setpointEmitter = adapter(hub);
+  await setpointEmitter.detect(0);
+  assert.equal(setpointEmitter.mode, 'setpoint');
+  assert.equal(setpointEmitter.reportedAtMs, 1_000);
+});
+
+test('une erreur d\'écriture sur un relais laisse `switchUnconfirmed` à vrai, puis se lève au succès', async () => {
+  const hub = new FakeHub();
+  hub.summary = summaryOf({ deviceClass: 'socket', capabilities: ['onoff'], setable: ['onoff'] });
+
+  const emitter = adapter(hub);
+  await emitter.detect(0);
+
+  // Crée la liaison sur `onoff` puis simule un relais hors ligne qui rejette l'écriture.
+  await emitter.applySwitch([false], 0);
+  const binding = hub.binding('onoff');
+  assert.ok(binding !== undefined);
+
+  binding.failWrites('offline');
+  await assert.rejects(() => emitter.applySwitch([true], 60_000), /offline/);
+  assert.equal(emitter.switchUnconfirmed, true);
+
+  binding.acceptWrites();
+  await emitter.applySwitch([true], 120_000);
+  assert.equal(emitter.switchUnconfirmed, false);
+});
+
 test('la dorsale débloque le mode vanne ; sans elle on régule par consigne', async () => {
   const hub = new FakeHub();
   hub.summary = summaryOf({

@@ -108,5 +108,10 @@
     "en": "Temperature devices whose app reports in °F are now read correctly. A sensor at 72.8 °F was taken for 72.8 °C, so the thermostat stopped heating and showed about 163 °F. The app now converts according to the unit the device declares, for sensors and for heaters that take a target temperature.",
     "fr": "Les appareils dont l'app publie la température en °F sont maintenant lus correctement. Une sonde à 72,8 °F était prise pour 72,8 °C : le thermostat ne chauffait plus et affichait environ 163 °F. L'app convertit désormais selon l'unité déclarée par l'appareil, pour les sondes comme pour les émetteurs qui reçoivent une consigne.",
     "nl": "Apparaten waarvan de app de temperatuur in °F doorgeeft, worden nu correct gelezen. Een sensor op 72,8 °F werd aangezien voor 72,8 °C: de thermostaat stopte met verwarmen en toonde ongeveer 163 °F. De app rekent nu om volgens de eenheid die het apparaat opgeeft, voor sensoren en voor verwarmingen die een doeltemperatuur ontvangen."
+  },
+  "1.5.4": {
+    "en": "Plain on/off relays (such as a Shelly or switched socket) no longer trigger the \"heater has not reported a single reading for more than two days\" warning or stop controlling the boiler after two days without heat demand. If a switch command fails to reach an offline relay, the room now stops asking the boiler for heat right away.",
+    "fr": "Les relais tout-ou-rien (comme un Shelly ou une prise commutée) ne déclenchent plus l'avertissement « l'émetteur n'a remonté aucune mesure depuis plus de deux jours » et ne cessent plus de commander la chaudière après deux jours sans demande de chaleur. Si une commande n'atteint pas un relais hors ligne, la pièce cesse aussitôt de solliciter la chaudière.",
+    "nl": "Aan/uit-relais (zoals een Shelly of slimme stekker) geven na twee dagen zonder warmtevraag niet langer de waarschuwing dat de verwarming niets heeft gemeld en stoppen niet meer met het aansturen van de ketel. Als een schakelopdracht een offline relais niet bereikt, vraagt de kamer de ketel meteen niet meer om warmte."
   }
 }
