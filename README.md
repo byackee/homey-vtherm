@@ -60,7 +60,8 @@ qu'à la pièce. Si elle rend la maison plus chaude et la facture plus légère,
 soutenir le travail :
 
 - ☕ Buy me a coffee : https://buymeacoffee.com/byackee
-- 🔗 Tous mes liens : https://linktr.ee/byackee
+- 🌐 Tous mes projets & liens : https://byackee.github.io/
+- 💎 Crypto (EVM — ETH, Base, Polygon, Arbitrum, BNB) : `0x7f57f6ad25c501deb2fcaca863264f593efe31d8`
 
 Raconter comment elle se comporte chez vous aide tout autant — chaque retour améliore les
 réglages par défaut pour la personne suivante. Merci de l'utiliser, et pour chaque geste de
