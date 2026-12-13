@@ -32,6 +32,8 @@ export class FakeEmitter implements EmitterAdapter {
   /** L'état RÉEL du relais, qui peut diverger de ce que l'app croit avoir commandé. */
   private realHeating: boolean | null = null;
   private battery: number | null = null;
+  /** Température mesurée par la tête elle-même. `null` = elle n'en expose pas. */
+  private localTemp: number | null = null;
 
   mode: EmitterWriteMode = 'setpoint';
   available = true;
@@ -50,6 +52,10 @@ export class FakeEmitter implements EmitterAdapter {
 
   setBattery(percent: number | null): void {
     this.battery = percent;
+  }
+
+  setLocalTemperature(celsius: number | null): void {
+    this.localTemp = celsius;
   }
 
   /**
@@ -131,6 +137,11 @@ export class FakeEmitter implements EmitterAdapter {
   readBattery(nowMs: number): Reading<number> | null {
     if (this.battery === null) return null;
     return { value: this.battery, atMs: nowMs, stale: false };
+  }
+
+  readLocalTemperature(nowMs: number): Reading<number> | null {
+    if (this.localTemp === null) return null;
+    return { value: this.localTemp, atMs: nowMs, stale: false };
   }
 
   /**

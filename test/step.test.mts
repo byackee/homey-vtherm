@@ -4,7 +4,7 @@ import { stepVTherm } from '../lib/step.mjs';
 import { createVThermState, migratePersistentState, createVolatileState } from '../lib/state.mjs';
 import {
   DEFAULT_AWAY_TEMPS, DEFAULT_EXPERT_REGULATION, DEFAULT_PRESET_TEMPS, DEFAULT_SLOPE,
-  DEFAULT_SAFETY,
+  DEFAULT_SAFETY, DEVICE_TEMP_COMPENSATION_MAX,
 } from '../lib/constants.mjs';
 import type {
   Reading, VThermConfig, VThermInputs, VThermState, VThermStateDefaults,
@@ -504,6 +504,89 @@ test('mode consigne, pièce 3 °C trop chaude par grand froid : la tête reçoit
     (outputs.setpointToEmitter as number) < target,
     `consigne envoyée ${outputs.setpointToEmitter} pour une cible de ${target}`,
   );
+});
+
+// --- Compensation par la mesure de l'émetteur (SPEC §5.2bis) -----------------
+//
+// Cas réel (forum, déc. 2026) : tête Tado X, pièce à 17 °C, tête à 20,7 °C contre son radiateur,
+// cible 20 °C, aucune température extérieure. L'offset étant nul faute d'extérieur, la tête recevait
+// 20 °C, se croyait arrivée et fermait : la pièce restait à 17.
+
+function deviceTempWorld(overrides: Partial<VThermInputs> = {}): VThermInputs {
+  return inputs({
+    emitterMode: 'setpoint',
+    emitterHeating: reading(false),
+    roomTemp: reading(17),
+    outdoorTemp: null,
+    emitterLocalTemp: reading(20.7),
+    ...overrides,
+  });
+}
+
+const COMFORT_20 = { presetTemps: { ...DEFAULT_PRESET_TEMPS, comfort: 20 } };
+
+test('compensation par la tête : désactivée par défaut, rien ne change', () => {
+  const { outputs } = stepVTherm(freshState(), deviceTempWorld(), config(COMFORT_20), 0);
+  assert.equal(outputs.capabilities.target_temperature, 20);
+  assert.equal(outputs.setpointToEmitter, 20);
+});
+
+test('compensation par la tête : la consigne envoyée reprend l\'écart tête/pièce, même sans extérieur', () => {
+  const { outputs } = stepVTherm(
+    freshState(), deviceTempWorld(), config({ ...COMFORT_20, useDeviceTemp: true }), 0,
+  );
+  // 20 + (20,7 − 17) = 23,7 → pas de 0,5 → 23,5
+  assert.equal(outputs.setpointToEmitter, 23.5);
+});
+
+test('compensation par la tête : une tête plus froide que la pièce abaisse la consigne', () => {
+  const { outputs } = stepVTherm(
+    freshState(),
+    deviceTempWorld({ roomTemp: reading(20), emitterLocalTemp: reading(18) }),
+    config({ ...COMFORT_20, useDeviceTemp: true }),
+    0,
+  );
+  assert.equal(outputs.setpointToEmitter, 18);
+});
+
+test('compensation par la tête : lecture absente ou périmée, consigne nue', () => {
+  const cfg = config({ ...COMFORT_20, useDeviceTemp: true });
+  const missing = stepVTherm(freshState(), deviceTempWorld({ emitterLocalTemp: null }), cfg, 0).outputs;
+  const stale = stepVTherm(freshState(), deviceTempWorld({ emitterLocalTemp: reading(20.7, 0, true) }), cfg, 0).outputs;
+  assert.equal(missing.setpointToEmitter, 20);
+  assert.equal(stale.setpointToEmitter, 20);
+});
+
+test('compensation par la tête : bornée, une lecture aberrante ne fait pas bondir la consigne', () => {
+  const { outputs } = stepVTherm(
+    freshState(),
+    deviceTempWorld({ emitterLocalTemp: reading(35) }),
+    config({ ...COMFORT_20, useDeviceTemp: true }),
+    0,
+  );
+  assert.equal(outputs.setpointToEmitter, 20 + DEVICE_TEMP_COMPENSATION_MAX);
+});
+
+test('compensation par la tête : un thermostat éteint reçoit la consigne nue', () => {
+  const { outputs } = stepVTherm(
+    freshState(),
+    deviceTempWorld({ onoff: false }),
+    config({ ...COMFORT_20, useDeviceTemp: true }),
+    0,
+  );
+  assert.ok(
+    (outputs.setpointToEmitter as number) < 20,
+    `consigne envoyée ${outputs.setpointToEmitter} sur un thermostat éteint`,
+  );
+});
+
+test('compensation par la tête : s\'ajoute à l\'offset d\'auto-régulation', () => {
+  const cfg = config({ ...COMFORT_20, useDeviceTemp: true });
+  const world = deviceTempWorld({ roomTemp: reading(19), emitterLocalTemp: reading(21), outdoorTemp: reading(5) });
+  const plain = stepVTherm(freshState(), world, config(COMFORT_20), 0).outputs;
+  const compensated = stepVTherm(freshState(), world, cfg, 0).outputs;
+  // L'écart tête/pièce vaut 2 °C : il s'ajoute tel quel, au pas de 0,5 près.
+  assert.ok(Math.abs((compensated.regulatedSetpoint as number) - (plain.regulatedSetpoint as number) - 2) <= 0.5);
 });
 
 test('mode consigne, état de chauffe de l\'émetteur inconnu : la demande est unknown', () => {

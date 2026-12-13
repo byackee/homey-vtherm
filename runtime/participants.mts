@@ -84,6 +84,16 @@ export const FRESHNESS = {
   emitterBatteryMs: 14 * 24 * 60 * MS_PER_MINUTE,
   emitterLocalTempMs: 2 * 60 * MS_PER_MINUTE,
   /**
+   * ~48 h, pour la compensation par la mesure de la tête (SPEC §5.2bis) — et non les 2 h du calibrage.
+   *
+   * Homey ne date une capability qu'à son CHANGEMENT : une tête fermée dans une pièce stable garde
+   * la même température des heures durant, huit sur l'installation de référence. À 2 h, la lecture
+   * passait périmée, la compensation tombait à zéro, la consigne chutait de l'écart entier et la
+   * tête fermait — puis tout revenait au premier dixième de degré. C'est le seuil où l'émetteur est
+   * déclaré muet (`emitterSilentMs`) : au-delà, l'avertissement prend le relais.
+   */
+  emitterLocalTempCompensationMs: 48 * 60 * MS_PER_MINUTE,
+  /**
    * ~48 h sans AUCUN relevé de l'émetteur : la liaison est morte, même s'il paraît joignable.
    *
    * Large, parce que Homey ne date une capability qu'à son changement : une vanne saine dans une
@@ -529,6 +539,11 @@ export class VThermParticipant implements Tickable {
         && this.emitter.caps.setpoint
         && !this.emitter.caps.heatingState,
       emitterHeatingHeads: this.emitter.readHeatingHeads(nowMs),
+      // Lue seulement quand elle sert. Pas sous synchronisation MQTT : la tête y mesure déjà la pièce
+      // (température externe ou calibrage), et deux corrections du même écart se combattraient.
+      emitterLocalTemp: this.config.useDeviceTemp === true && this.syncMode === 'off'
+        ? this.emitter.readLocalTemperature(nowMs, FRESHNESS.emitterLocalTempCompensationMs)
+        : null,
       emitterMode: this.emitter.mode,
       emitterCount: this.emitter.headCount,
       centralMode: this.centralMode(),

@@ -97,6 +97,16 @@ export const DEFAULT_EXPERT_REGULATION: RegulationParams = { ...REGULATION_PRESE
  */
 export const REGULATION_EXT_FADE_BAND = 1.0;
 
+/**
+ * Borne de la compensation par la mesure de l'émetteur, en °C (SPEC §5.2bis).
+ *
+ * Une tête posée sur un radiateur mesure de 1 à 4 °C de plus que la pièce, rarement davantage. La
+ * borne ne vise pas ce cas normal : elle empêche une lecture aberrante — capability figée depuis des
+ * semaines, sonde décrochée — de pousser la consigne de dix degrés. Au-delà, la compensation reste
+ * dans le bon sens, simplement plafonnée.
+ */
+export const DEVICE_TEMP_COMPENSATION_MAX = 5;
+
 /** Variation minimale d'offset avant de réécrire la consigne, en °C. */
 export const DEFAULT_AUTO_REGULATION_DTEMP = 0.5;
 /** Intervalle minimal entre deux écritures de consigne, en minutes. */
