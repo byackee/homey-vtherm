@@ -486,6 +486,13 @@ température extérieure — la tête recevait 20 °C et fermait ; elle reçoit 
 - **Indépendante de l'offset et du capteur extérieur.** C'est une mesure, pas un modèle : elle
   s'applique même quand §5.2 ne produit aucun offset, faute d'extérieur ou en mode `none`. Avec un
   offset, les deux s'additionnent, comme chez VT.
+- **Ce que coûte l'addition.** Compensée, la tête chauffe tant que `T_pièce < consigne + offset` :
+  l'offset ne corrige plus le biais de la tête, il DÉPLACE la cible de la pièce. En `medium` par 0 °C
+  dehors, le terme externe pousse la pièce au-dessus de la cible jusqu'à ce que l'effacement de §5.2
+  et l'intégrale saturée l'équilibrent, vers +0,4 °C. En `strong` (sans terme externe), l'intégrale
+  ramène la pièce à la cible, après un dépassement transitoire. Avec la compensation, l'auto-régulation
+  **désactivée** est donc le point de départ recommandé ; `strong` seulement si la pièce se stabilise
+  sous la cible (statisme d'une tête proportionnelle).
 - **Mode consigne seulement.** En contrôle direct de vanne (§5.1) la consigne n'est qu'un affichage ;
   sur un relais il n'y a pas de consigne. Un thermostat à l'arrêt reçoit la consigne nue.
 - **Lecture de la tête** : `measure_temperature.local`, sinon `measure_temperature`. Pour un groupe, la
