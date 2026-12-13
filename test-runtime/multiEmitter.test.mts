@@ -32,6 +32,7 @@ interface FakeOptions {
   mode?: EmitterWriteMode;
   heating?: Reading<boolean> | null;
   battery?: Reading<number> | null;
+  localTemp?: Reading<number> | null;
   /** Le canal sur lequel cette tête refuse d'écrire, pour éprouver la diffusion. */
   failOn?: 'setpoint' | 'valve' | 'switch' | 'roomTemp' | 'detect' | 'restore' | null;
   released?: boolean;
@@ -54,6 +55,7 @@ class FakeHead implements EmitterAdapter {
 
   readonly heating: Reading<boolean> | null;
   private readonly battery: Reading<number> | null;
+  private readonly localTemp: Reading<number> | null;
   private readonly failOn: FakeOptions['failOn'];
   private readonly released: boolean;
 
@@ -62,6 +64,7 @@ class FakeHead implements EmitterAdapter {
     this.mode = options.mode ?? 'setpoint';
     this.heating = options.heating ?? null;
     this.battery = options.battery ?? null;
+    this.localTemp = options.localTemp ?? null;
     this.failOn = options.failOn ?? null;
     this.released = options.released ?? true;
   }
@@ -91,6 +94,7 @@ class FakeHead implements EmitterAdapter {
 
   readHeating(): Reading<boolean> | null { return this.heating; }
   readBattery(): Reading<number> | null { return this.battery; }
+  readLocalTemperature(): Reading<number> | null { return this.localTemp; }
 
   async releaseValve(): Promise<boolean> {
     this.calls.push('release');
@@ -271,6 +275,25 @@ test('la pile affichée est la PIRE du groupe', () => {
     { value: 11, atMs: 900, stale: false },
     'une moyenne resterait rassurante jusqu\'au jour où la vanne à 11 % s\'arrête',
   );
+});
+
+test('la température de tête d\'un groupe est la MOYENNE des têtes fraîches', () => {
+  const g = group([
+    new FakeHead({ id: 'a', localTemp: { value: 21, atMs: 1_000, stale: false } }),
+    new FakeHead({ id: 'b', localTemp: { value: 23, atMs: 900, stale: false } }),
+    new FakeHead({ id: 'c', localTemp: { value: 30, atMs: 100, stale: true } }),
+    new FakeHead({ id: 'd', localTemp: null }),
+  ]);
+
+  // La tête périmée n'entre pas dans la moyenne : sa valeur figée fausserait l'écart des autres.
+  assert.deepEqual(g.readLocalTemperature(2_000, 60_000), { value: 22, atMs: 900, stale: false });
+});
+
+test('aucune tête fraîche : la température de tête rendue est périmée', () => {
+  const g = group([
+    new FakeHead({ id: 'a', localTemp: { value: 21, atMs: 100, stale: true } }),
+  ]);
+  assert.equal(g.readLocalTemperature(2_000, 60_000)?.stale, true);
 });
 
 // --- La tête dont le mode a dérivé --------------------------------------------

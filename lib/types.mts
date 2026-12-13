@@ -646,6 +646,11 @@ export interface VThermConfig {
   regulationThreshold: number;
   /** Variation minimale d'offset, en °C, pour réécrire la consigne. */
   autoRegulationDtemp: number;
+  /**
+   * Compensation par la mesure de l'émetteur (SPEC §5.2bis) : la consigne envoyée reprend l'écart
+   * entre ce que la tête mesure et ce que mesure la pièce. Absent = faux, le comportement d'avant.
+   */
+  useDeviceTemp?: boolean;
   autoRegulationPeriodMin: number;
   /**
    * Période nominale de recalcul, en minutes. Le noyau n'en fait PAS une horloge : elle sert
@@ -715,6 +720,12 @@ export interface VThermInputs {
    * on écrit alors sur bascule réelle, comme avant.
    */
   emitterHeatingHeads?: readonly (Reading<boolean> | null)[];
+  /**
+   * Température mesurée par l'émetteur lui-même — moyenne des têtes pour un groupe. Ne sert qu'à la
+   * compensation de la SPEC §5.2bis. `null` (ou absent) : il n'en expose pas, elle est trop vieille,
+   * ou la synchronisation MQTT du capteur de pièce corrige déjà sa mesure.
+   */
+  emitterLocalTemp?: Reading<number> | null;
   /** Décidé par le groupe d'émetteurs : `valve` seulement si tous le supportent (PLAN lot 4). */
   emitterMode: EmitterMode;
   /**

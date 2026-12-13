@@ -956,3 +956,39 @@ test('préchauffe : le pas qui bascule déclenche la carte, et l\'apprentissage 
   await participant.tick(60_000);
   assert.deepEqual(shown, [0]);
 });
+
+// --- Compensation par la mesure de la tête (SPEC §5.2bis) ----------------------
+
+test('compensation par la tête : la mesure de l\'émetteur part dans la consigne quand le réglage est actif', async () => {
+  const { emitter, room, participant } = world('setpoint');
+  participant.updateConfig({ ...CONFIG, useDeviceTemp: true });
+  room.setReading(17, 0);
+  emitter.setLocalTemperature(20.7);
+
+  await participant.tick(0);
+
+  // Confort à 19 °C, pas d'extérieur : 19 + (20,7 − 17) = 22,7 → 22,5.
+  assert.equal(emitter.setpoints.at(-1)?.value, 22.5);
+});
+
+test('compensation par la tête : réglage inactif, la mesure de l\'émetteur est ignorée', async () => {
+  const { emitter, room, participant } = world('setpoint');
+  room.setReading(17, 0);
+  emitter.setLocalTemperature(20.7);
+
+  await participant.tick(0);
+
+  assert.equal(emitter.setpoints.at(-1)?.value, 19);
+});
+
+test('compensation par la tête : jamais sous synchronisation MQTT, la tête mesure déjà la pièce', async () => {
+  const { emitter, room, participant } = world('setpoint');
+  participant.updateConfig({ ...CONFIG, useDeviceTemp: true });
+  participant.setSyncMode('calibration');
+  room.setReading(17, 0);
+  emitter.setLocalTemperature(20.7);
+
+  await participant.tick(0);
+
+  assert.equal(emitter.setpoints.at(-1)?.value, 19);
+});

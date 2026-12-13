@@ -295,6 +295,26 @@ export class MultiEmitterAdapter implements EmitterAdapter {
     return usable.reduce((worst, r) => (r.value < worst.value ? r : worst));
   }
 
+  /**
+   * La MOYENNE des têtes fraîches : la pièce ne reçoit qu'une consigne, et la compensation de la
+   * SPEC §5.2bis ne peut donc porter qu'un écart. Une tête périmée n'y entre pas — sa valeur figée
+   * fausserait l'écart des autres. Aucune tête fraîche : la lecture rendue est périmée, et le noyau
+   * renonce à compenser.
+   */
+  readLocalTemperature(nowMs: number, freshnessMs: number): Reading<number> | null {
+    const readings = this.collect((head) => head.readLocalTemperature(nowMs, freshnessMs));
+    if (readings.length === 0) return null;
+
+    const fresh = readings.filter((r) => !r.stale);
+    const usable = fresh.length > 0 ? fresh : readings;
+
+    return {
+      value: usable.reduce((sum, r) => sum + r.value, 0) / usable.length,
+      atMs: Math.min(...usable.map((r) => r.atMs)),
+      stale: fresh.length === 0,
+    };
+  }
+
   // --- Cycle de vie ----------------------------------------------------------
 
   /**

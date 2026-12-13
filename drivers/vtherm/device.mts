@@ -1038,6 +1038,7 @@ export default class VThermDevice extends Homey.Device {
         offDelaySec: num(s, 'motion_off_delay', DEFAULT_MOTION_OFF_DELAY_SEC),
       },
       regulationMode: pick(s, 'regulation_mode', REGULATION_MODES, 'medium'),
+      useDeviceTemp: bool(s, 'regulation_use_device_temp', false),
       expertRegulation: {
         kp: num(s, 'expert_kp', DEFAULT_EXPERT_REGULATION.kp),
         ki: num(s, 'expert_ki', DEFAULT_EXPERT_REGULATION.ki),

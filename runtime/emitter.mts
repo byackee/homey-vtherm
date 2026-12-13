@@ -123,6 +123,13 @@ export interface EmitterAdapter {
   readonly newestReportedAtMs: number | null;
   readBattery(nowMs: number): Reading<number> | null;
   /**
+   * Température mesurée par l'émetteur lui-même (`measure_temperature.local` d'abord), `null` s'il
+   * n'en expose pas. Pour un groupe, la moyenne des têtes fraîches. Le seuil de fraîcheur est
+   * fourni par l'appelant : la compensation de la SPEC §5.2bis n'a pas la même exigence que le
+   * calibrage MQTT, qui lit la même capability.
+   */
+  readLocalTemperature(nowMs: number, freshnessMs: number): Reading<number> | null;
+  /**
    * Rend la vanne neutre quand la dorsale disparaît en cours de route. `false` = elle est restée
    * figée sur sa dernière ouverture, et l'utilisateur doit le savoir. Voir l'implémentation.
    */
@@ -635,6 +642,10 @@ export class HomeyEmitterAdapter implements EmitterAdapter {
 
   readBattery(nowMs: number): Reading<number> | null {
     return this.readNumber(this.batteryBinding, nowMs, this.freshness.batteryMs);
+  }
+
+  readLocalTemperature(nowMs: number, freshnessMs: number): Reading<number> | null {
+    return this.readNumber(this.localTempBinding, nowMs, freshnessMs);
   }
 
   /**

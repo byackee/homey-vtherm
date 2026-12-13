@@ -17,7 +17,7 @@ import type {
   VThermWarning, WindowMemento, WindowPhase,
 } from './types.mjs';
 import {
-  DEFAULT_PREHEAT_MAX_LEAD_MIN, SETPOINT_MAX, SETPOINT_MIN, SETPOINT_STEP,
+  DEFAULT_PREHEAT_MAX_LEAD_MIN, SETPOINT_MAX, SETPOINT_MIN, SETPOINT_STEP, DEVICE_TEMP_COMPENSATION_MAX,
 } from './constants.mjs';
 import { stepDutyCycle } from './dutyCycle.mjs';
 import { computeOnPercent } from './tpi.mjs';
@@ -57,6 +57,28 @@ function roundTo(value: number, precision: number): number {
 export function toEmitterSetpoint(value: number): number {
   const bounded = clamp(value, SETPOINT_MIN, SETPOINT_MAX);
   return roundTo(Math.round(bounded / SETPOINT_STEP) * SETPOINT_STEP, 2);
+}
+
+/**
+ * Compensation par la mesure de l'émetteur (SPEC §5.2bis) : `T_tête − T_pièce`, bornée.
+ *
+ * Une tête régule sur SON thermomètre, posé contre le radiateur. Lui envoyer `cible + (T_tête −
+ * T_pièce)`, c'est lui faire viser exactement la cible côté pièce : l'écart qu'elle voit entre sa
+ * consigne et sa mesure devient `cible − T_pièce`, l'erreur de la PIÈCE. Sa propre boucle — qu'elle
+ * soit tout-ou-rien ou proportionnelle — travaille alors sur la bonne grandeur, sans tâtonnement de
+ * l'intégrale, et sans dépendre d'une température extérieure.
+ *
+ * Indépendante de l'auto-régulation et du capteur extérieur : c'est une mesure, pas un modèle. Elle
+ * s'ajoute à l'offset quand il y en a un, comme `auto_regulation_use_device_temp` chez VT.
+ *
+ * Zéro dès que la lecture manque ou est périmée : la consigne retombe alors sur le calcul d'avant,
+ * jamais sur une valeur inventée.
+ */
+function deviceTempCompensation(config: VThermConfig, inputs: VThermInputs, roomTemp: number): number {
+  if (config.useDeviceTemp !== true) return 0;
+  const local = usableNumber(inputs.emitterLocalTemp ?? null);
+  if (local === null) return 0;
+  return clamp(local.value - roomTemp, -DEVICE_TEMP_COMPENSATION_MAX, DEVICE_TEMP_COMPENSATION_MAX);
 }
 
 /**
@@ -456,7 +478,9 @@ export function stepVTherm(
         regulationState,
       );
       regulationState = regulation.nextState;
-      regulatedSetpoint = toEmitterSetpoint(effectiveSetpoint + regulation.offset);
+      regulatedSetpoint = toEmitterSetpoint(
+        effectiveSetpoint + regulation.offset + deviceTempCompensation(config, inputs, roomTemp),
+      );
     }
   }
 

@@ -467,6 +467,47 @@ aussi l'intervalle entre deux écritures.
 devient en v1 un cinquième choix `expert` dont les six paramètres sont éditables **par device** dans
 les réglages avancés — Homey n'a pas d'équivalent de `configuration.yaml`.
 
+### 5.2bis Compensation par la mesure de l'émetteur
+
+Reprend `auto_regulation_use_device_temp` de VT. Réglage par device `regulation_use_device_temp`,
+**désactivé par défaut** : une installation existante ne voit aucun changement.
+
+```
+compensation     = clamp(T_tête − T_pièce, ±5 °C)        (DEVICE_TEMP_COMPENSATION_MAX)
+consigne_envoyée = consigne + offset (§5.2) + compensation
+```
+
+Une tête régule sur son propre thermomètre, posé contre le radiateur. En lui envoyant
+`consigne + (T_tête − T_pièce)`, l'écart qu'elle voit entre consigne et mesure devient
+`consigne − T_pièce` : sa propre boucle, tout-ou-rien ou proportionnelle, travaille sur l'erreur de la
+**pièce**. Cas réel (forum, déc. 2026) : tête Tado X à 20,7 °C, pièce à 17 °C, cible 20 °C, aucune
+température extérieure — la tête recevait 20 °C et fermait ; elle reçoit désormais 23,5 °C.
+
+- **Indépendante de l'offset et du capteur extérieur.** C'est une mesure, pas un modèle : elle
+  s'applique même quand §5.2 ne produit aucun offset, faute d'extérieur ou en mode `none`. Avec un
+  offset, les deux s'additionnent, comme chez VT.
+- **Ce que coûte l'addition.** Compensée, la tête chauffe tant que `T_pièce < consigne + offset` :
+  l'offset ne corrige plus le biais de la tête, il DÉPLACE la cible de la pièce. En `medium` par 0 °C
+  dehors, le terme externe pousse la pièce au-dessus de la cible jusqu'à ce que l'effacement de §5.2
+  et l'intégrale saturée l'équilibrent, vers +0,4 °C. En `strong` (sans terme externe), l'intégrale
+  ramène la pièce à la cible, après un dépassement transitoire. Avec la compensation, l'auto-régulation
+  **désactivée** est donc le point de départ recommandé ; `strong` seulement si la pièce se stabilise
+  sous la cible (statisme d'une tête proportionnelle).
+- **Mode consigne seulement.** En contrôle direct de vanne (§5.1) la consigne n'est qu'un affichage ;
+  sur un relais il n'y a pas de consigne. Un thermostat à l'arrêt reçoit la consigne nue.
+- **Lecture de la tête** : `measure_temperature.local`, sinon `measure_temperature`. Pour un groupe, la
+  moyenne des têtes fraîches — la pièce ne reçoit qu'une consigne, donc qu'un écart.
+- **Fraîcheur de 48 h**, et non les 2 h du calibrage : Homey ne date une capability qu'à son
+  changement, et une tête fermée dans une pièce stable garde sa température des heures. À 2 h, la
+  compensation tombait à zéro, la consigne chutait de tout l'écart, puis remontait au premier dixième.
+  Lecture absente ou plus vieille : compensation nulle, la consigne retombe sur le calcul d'avant.
+- **Jamais sous synchronisation MQTT (§5.3).** La tête y mesure déjà la pièce (température externe ou
+  calibrage) ; deux corrections du même écart se combattraient.
+- **Borne ±5 °C** contre une lecture aberrante (capability figée, sonde décrochée), pas contre l'écart
+  normal d'une tête, qui va de 1 à 4 °C.
+- Les écritures restent bornées par `auto_regulation_dtemp` et `auto_regulation_period_min` : la
+  consigne suit la mesure de la tête par pas de 0,5 °C, au plus toutes les 5 minutes.
+
 ### 5.3 Synchronisation du capteur de pièce vers l'émetteur
 
 Reprend `feature-sync_device_temp` de VT et remplace le Flow 2 câblé à la main aujourd'hui.
